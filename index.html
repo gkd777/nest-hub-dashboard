@@ -593,8 +593,8 @@ function formatHour(dateString){
 
 /* 날씨 불러오기 */
 async function loadWeather(){
-  const lat = 37.7381;
-  const lon = 127.0337;
+  const lat = 37.8005;
+  const lon = 127.1005;
 
   const url =
     'https://api.open-meteo.com/v1/forecast' +
@@ -671,7 +671,7 @@ async function loadWeather(){
     }
 
     $('weatherStatus').textContent =
-      '의정부 기준 · 30분마다 업데이트';
+      '양주시 삼숭동 기준 · 30분마다 업데이트';
 
   }catch(error){
     console.error('Weather error:',error);
