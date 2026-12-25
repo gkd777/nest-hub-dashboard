@@ -45,10 +45,7 @@ main{
   padding:10px;
   display:grid;
   grid-template-columns:.9fr 1.3fr 1fr;
-
-  /* 시계 영역 44%, 하단 영역 56% */
   grid-template-rows:44vh minmax(0,1fr);
-
   gap:10px;
 }
 
@@ -169,52 +166,76 @@ main{
   margin-top:6px;
 }
 
-/* 시간대별 날씨 */
-.hourly-panel{
+/* 7일 주간예보 */
+.weekly-panel{
   display:flex;
   flex-direction:column;
 }
 
-.hours{
+.weekly{
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:6px;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:5px;
   flex:1;
   min-height:0;
-  align-content:space-evenly;
+  align-items:stretch;
 }
 
-.hour-item{
+.week-item{
   min-width:0;
   min-height:0;
   display:flex;
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:4px;
+  gap:clamp(4px,.8vh,9px);
   background:rgba(255,255,255,.035);
   border-radius:10px;
-  padding:6px 3px;
+  padding:7px 2px;
   text-align:center;
 }
 
-.hour-time{
+.week-day{
   color:var(--muted);
   font-size:clamp(10px,1.2vw,14px);
+  font-weight:600;
+  white-space:nowrap;
 }
 
-.hour-icon{
-  font-size:clamp(20px,2.5vw,28px);
+.week-icon{
+  font-size:clamp(21px,2.8vw,34px);
+  line-height:1.2;
 }
 
-.hour-temp{
-  font-size:clamp(14px,1.8vw,20px);
-  font-weight:650;
+.week-condition{
+  color:var(--muted);
+  font-size:clamp(9px,1vw,12px);
+  white-space:nowrap;
 }
 
-.hour-rain{
+.week-temp{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  font-size:clamp(13px,1.6vw,19px);
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  line-height:1.2;
+}
+
+.temp-max{
+  color:#ff8585;
+}
+
+.temp-min{
+  color:#82baff;
+}
+
+.week-rain{
   color:#8fcaff;
-  font-size:clamp(10px,1.1vw,13px);
+  font-size:clamp(9px,1vw,12px);
+  white-space:nowrap;
 }
 
 /* 달력 */
@@ -347,6 +368,11 @@ main{
   .days div{
     padding:0;
   }
+
+  .week-item{
+    gap:4px;
+    padding:4px 1px;
+  }
 }
 
 /* 모바일 화면 */
@@ -376,9 +402,13 @@ main{
   }
 
   .weather-panel,
-  .hourly-panel,
+  .weekly-panel,
   .calendar-panel{
     min-height:240px;
+  }
+
+  .weekly{
+    min-height:190px;
   }
 
   .days{
@@ -425,11 +455,12 @@ main{
     </div>
   </section>
 
-  <!-- 시간대별 날씨 -->
-  <section class="panel hourly-panel">
-    <div class="panel-title">시간대별 날씨</div>
-    <div class="hours" id="hours">
-      <div class="hour-item">날씨 정보를 불러오는 중</div>
+  <!-- 7일 주간예보 -->
+  <section class="panel weekly-panel">
+    <div class="panel-title">7일 주간예보</div>
+
+    <div class="weekly" id="weekly">
+      <div class="week-item">예보 정보를 불러오는 중</div>
     </div>
   </section>
 
@@ -581,17 +612,20 @@ function weatherInfo(code){
 }
 
 
-/* 시간 표시 */
-function formatHour(dateString){
-  const d = new Date(dateString);
-  const h = d.getHours();
-  const ampm = h<12 ? '오전' : '오후';
-  const hour = h%12 || 12;
-  return `${ampm} ${hour}시`;
+/* 주간예보 날짜 표시 */
+function formatWeekday(dateString,index){
+  if(index===0) return '오늘';
+  if(index===1) return '내일';
+
+  const d = new Date(dateString+'T00:00:00');
+
+  return d.toLocaleDateString('ko-KR',{
+    weekday:'short'
+  });
 }
 
 
-/* 날씨 불러오기 */
+/* 7일 날씨 불러오기 */
 async function loadWeather(){
   const lat = 37.8005;
   const lon = 127.1005;
@@ -601,8 +635,8 @@ async function loadWeather(){
     `?latitude=${lat}` +
     `&longitude=${lon}` +
     '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code' +
-    '&hourly=temperature_2m,precipitation_probability,weather_code' +
-    '&forecast_days=2' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+    '&forecast_days=7' +
     '&timezone=Asia%2FSeoul';
 
   try{
@@ -614,10 +648,12 @@ async function loadWeather(){
 
     const data = await response.json();
 
+    /* 현재 날씨 */
     const current = data.current;
     const info = weatherInfo(current.weather_code);
 
     $('nowIcon').textContent = info[0];
+
     $('temp').textContent =
       Math.round(current.temperature_2m);
 
@@ -630,44 +666,67 @@ async function loadWeather(){
       current.relative_humidity_2m+'%';
 
 
-    /* 시간대별 예보 */
-    const hourly = data.hourly;
-    const currentTime = new Date(current.time).getTime();
+    /* 7일 주간예보 */
+    const daily = data.daily;
+    const weeklyElement = $('weekly');
 
-    let startIndex = hourly.time.findIndex(time =>
-      new Date(time).getTime() >= currentTime
-    );
+    weeklyElement.innerHTML = '';
 
-    if(startIndex<0) startIndex=0;
+    for(let i=0;i<7;i++){
 
-    const hoursElement = $('hours');
-    hoursElement.innerHTML = '';
+      const weather = weatherInfo(daily.weather_code[i]);
 
-    /* 현재 시간부터 8개 시간대 표시 */
-    for(let i=0;i<8;i++){
-      const index = startIndex+i;
+      const maxTemp =
+        daily.temperature_2m_max[i];
 
-      if(index>=hourly.time.length) break;
+      const minTemp =
+        daily.temperature_2m_min[i];
 
-      const weather = weatherInfo(hourly.weather_code[index]);
+      const rain =
+        daily.precipitation_probability_max[i];
+
+      const maxText =
+        maxTemp !== null && maxTemp !== undefined
+          ? Math.round(maxTemp)+'°'
+          : '--°';
+
+      const minText =
+        minTemp !== null && minTemp !== undefined
+          ? Math.round(minTemp)+'°'
+          : '--°';
+
+      const rainText =
+        rain !== null && rain !== undefined
+          ? `강수 ${rain}%`
+          : '강수 --';
 
       const item = document.createElement('div');
-      item.className = 'hour-item';
+      item.className = 'week-item';
 
       item.innerHTML = `
-        <div class="hour-time">
-          ${formatHour(hourly.time[index])}
+        <div class="week-day">
+          ${formatWeekday(daily.time[i],i)}
         </div>
-        <div class="hour-icon">${weather[0]}</div>
-        <div class="hour-temp">
-          ${Math.round(hourly.temperature_2m[index])}°
+
+        <div class="week-icon">
+          ${weather[0]}
         </div>
-        <div class="hour-rain">
-          강수 ${hourly.precipitation_probability[index] ?? 0}%
+
+        <div class="week-condition">
+          ${weather[1]}
+        </div>
+
+        <div class="week-temp">
+          <span class="temp-max">${maxText}</span>
+          <span class="temp-min">${minText}</span>
+        </div>
+
+        <div class="week-rain">
+          ${rainText}
         </div>
       `;
 
-      hoursElement.appendChild(item);
+      weeklyElement.appendChild(item);
     }
 
     $('weatherStatus').textContent =
@@ -676,8 +735,14 @@ async function loadWeather(){
   }catch(error){
     console.error('Weather error:',error);
 
-    $('condition').textContent = '날씨 정보를 불러오지 못했습니다';
-    $('weatherStatus').textContent = '인터넷 연결을 확인해 주세요';
+    $('condition').textContent =
+      '날씨 정보를 불러오지 못했습니다';
+
+    $('weatherStatus').textContent =
+      '인터넷 연결을 확인해 주세요';
+
+    $('weekly').innerHTML =
+      '<div class="week-item">주간예보를 불러오지 못했습니다</div>';
   }
 }
 
