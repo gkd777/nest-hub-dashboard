@@ -80,12 +80,15 @@ main{
   font-weight:500;
 }
 
-.date{
+/* 날짜: 흰색 볼드체 강제 적용 */
+.clock-panel .date{
   margin-top:12px;
-  color:#ffffff;
+  color:#FFFFFF !important;
   font-size:clamp(16px,2vw,23px);
   letter-spacing:1px;
-  font-weight:700;
+  font-weight:700 !important;
+  opacity:1 !important;
+  text-shadow:0 0 1px rgba(255,255,255,.2);
 }
 
 /* 공통 패널 */
@@ -350,8 +353,10 @@ main{
     letter-spacing:4px;
   }
 
-  .date{
+  .clock-panel .date{
     margin-top:7px;
+    color:#FFFFFF !important;
+    font-weight:700 !important;
   }
 
   .panel{
@@ -400,6 +405,12 @@ main{
   .time{
     font-size:clamp(48px,13vw,80px);
     letter-spacing:2px;
+  }
+
+  .clock-panel .date{
+    color:#FFFFFF !important;
+    font-size:clamp(16px,2vw,23px);
+    font-weight:700 !important;
   }
 
   .weather-panel,
@@ -674,17 +685,11 @@ async function loadWeather(){
     weeklyElement.innerHTML = '';
 
     for(let i=0;i<7;i++){
-
       const weather = weatherInfo(daily.weather_code[i]);
 
-      const maxTemp =
-        daily.temperature_2m_max[i];
-
-      const minTemp =
-        daily.temperature_2m_min[i];
-
-      const rain =
-        daily.precipitation_probability_max[i];
+      const maxTemp = daily.temperature_2m_max[i];
+      const minTemp = daily.temperature_2m_min[i];
+      const rain = daily.precipitation_probability_max[i];
 
       const maxText =
         maxTemp !== null && maxTemp !== undefined
